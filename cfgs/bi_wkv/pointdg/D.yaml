@@ -36,10 +36,4 @@ optimizer:
   filter_bias_and_bn: true
 epochs: 100
 warmup_epochs: 5
-early_stopping:
-  min_epochs: 40
-  patience_epochs: 15
-  min_mca_gain: 0.05
-  decline_patience_epochs: 10
-  decline_epochs: 5
-  decline_pp: 2.0
+early_stopping: null

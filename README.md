@@ -11,8 +11,8 @@ The default model uses 12 layers, width 192 and 256 tokens from 1024 points.
 
 | Baseline | PointDA-10 presets | PointDG-3to1 presets |
 | --- | --- | --- |
-| Point-VRWKV6 (WKV6, three heads) | `cfgs/pointda/` | `cfgs/pointdg/` |
-| Vision-RWKV Bi-WKV (normalized exponential weighting) | `cfgs/bi_wkv/pointda/` | `cfgs/bi_wkv/pointdg/` |
+| Point-VRWKV6 (legacy WKV6) | `cfgs/wkv6/pointda/` | `cfgs/wkv6/pointdg/` |
+| Point-VRWKV (default Bi-WKV) | `cfgs/pointda/` | `cfgs/pointdg/` |
 
 ModelNet uses six-axis grid-snake ordering. Other targets use Morton-xyz.
 Each family keeps its own training recipe. Checkpoints are operator-specific.
@@ -80,22 +80,21 @@ bash scripts/train_pointdg.sh B data/PDG3to1 outputs/ACD_B
 bash scripts/train_pointdg.sh A data/PDG3to1 outputs/BCD_A
 ```
 
-The shell scripts default to WKV6. Set `POINT_VRWKV_OPERATOR=bi_wkv` to
-select the Bi-WKV presets, and choose a GPU with `CUDA_VISIBLE_DEVICES`.
+The default Bi-WKV runs train for 100 epochs with 5 warmup epochs followed by
+cosine decay through epoch 100. Each epoch ends with target-domain evaluation.
+To reproduce a legacy WKV6 run, set `POINT_VRWKV_OPERATOR=wkv6` or pass the
+matching configuration under `cfgs/wkv6/` when resuming.
 
 ```bash
-POINT_VRWKV_OPERATOR=bi_wkv CUDA_VISIBLE_DEVICES=0 \
-  bash scripts/train_pointda.sh modelnet data/PointDA_data outputs/modelnet_bi_wkv
-
 CUDA_VISIBLE_DEVICES=0 python examples/classification/main.py \
-  --cfg cfgs/bi_wkv/pointdg/D.yaml --data-root data/PDG3to1 \
+  --cfg cfgs/pointdg/D.yaml --data-root data/PDG3to1 \
   --output outputs/ABC_D_bi_wkv seed=42 sampling_seed=42
 ```
 
 Optimization uses source-domain train labels. Per-task recipes include
 domain-balanced sampling, optional batch-class balancing, smoothing, augmentation,
 warmup and cosine decay. Best checkpoints are selected using target OA.
-Early stopping and evaluation settings are defined by each recipe. Effective
+The Bi-WKV presets disable early stopping. Effective
 settings are stored in the run's `cfg.yaml`.
 
 ## Evaluation and resume
