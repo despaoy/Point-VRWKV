@@ -1,0 +1,60 @@
+{
+  "mean_oa": 85.652533,
+  "tasks": {
+    "modelnet": {
+      "correct": 799,
+      "covered": 856,
+      "ids_sha256": "921d5aadcf1a6ee778cf9bce555a6fa835a17119fe7d2bbc1532f73efbed2e30",
+      "macc": 93.697674,
+      "missing": 0,
+      "oa": 93.341121,
+      "predictions_sha256": "c02dba5dbdca1a9bc485e3b0fa893ed4a97fa2a53e1a6c3705d2c3a750aa6206",
+      "source_ids_sha256": {
+        "scannet": "931d17cb1ca3252aecb8cee643a77561d4068a34f3bf0e232509baa5dc1439d3",
+        "shapenet": "a8ef73968d65b31bfc822d73d6e7b544506887f5acca4d2daf214cf89ad7fb98"
+      },
+      "total": 856,
+      "train_counts": {
+        "scannet": 6110,
+        "shapenet": 17278
+      }
+    },
+    "scannet": {
+      "correct": 1312,
+      "covered": 1769,
+      "ids_sha256": "7c207f83a566568a2a1a5d7b0caf087a942c198553b34ac365e4578bcfabd6de",
+      "macc": 70.535135,
+      "missing": 0,
+      "oa": 74.166196,
+      "predictions_sha256": "c5c8fbc59e158411dee49ac994e2aa17757cc5df2bfe4c0ab55e93129e6d8603",
+      "source_ids_sha256": {
+        "modelnet": "82b699559229ae59b3e42ad986437bbeefeb37dfba433cfa0cee03acd67dafeb",
+        "shapenet": "a8ef73968d65b31bfc822d73d6e7b544506887f5acca4d2daf214cf89ad7fb98"
+      },
+      "total": 1769,
+      "train_counts": {
+        "modelnet": 4183,
+        "shapenet": 17278
+      }
+    },
+    "shapenet": {
+      "correct": 2213,
+      "covered": 2474,
+      "ids_sha256": "821b34a08cebe1bf1de987fb1166d050250ad8637dbfff7f8adef6ecdd1e01f4",
+      "macc": 88.519248,
+      "missing": 18,
+      "oa": 89.450283,
+      "predictions_sha256": "b8a5c374b8629d6463d9cf2f2440867dbe06064b6ca9dadc5fe7fe16f717d075",
+      "source_ids_sha256": {
+        "modelnet": "82b699559229ae59b3e42ad986437bbeefeb37dfba433cfa0cee03acd67dafeb",
+        "scannet": "931d17cb1ca3252aecb8cee643a77561d4068a34f3bf0e232509baa5dc1439d3"
+      },
+      "total": 2492,
+      "train_counts": {
+        "modelnet": 4183,
+        "scannet": 6110
+      }
+    }
+  },
+  "version": "pointda-dinov3-rgb12-v1"
+}
