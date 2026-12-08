@@ -11,6 +11,13 @@ DOMAINS = ("modelnet", "scannet", "shapenet")
 VERSION = "pointda-dinov3-rgb12-v1"
 
 
+def v1_rows(domain, split, rows):
+    """Reproduce historical cache membership before extraction, independent of labels."""
+    if (domain, split) == ("shapenet", "test"):
+        return [row for row in rows if int(row["point_row"]) != 667]
+    return rows
+
+
 def unit(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-9)
 

@@ -5,10 +5,16 @@ from pathlib import Path
 
 import numpy as np
 
-from baseline import DOMAINS, fit, read, scores, unit
+from baseline import DOMAINS, fit, read, scores, v1_rows
 
 
 class BaselineTests(unittest.TestCase):
+    def test_frozen_membership(self):
+        rows = [{"point_row": str(i)} for i in [666, 667, 668]]
+        self.assertEqual(v1_rows("shapenet", "test", rows), rows[::2])
+        self.assertEqual(v1_rows("shapenet", "train", rows), rows)
+        self.assertEqual(v1_rows("scannet", "test", rows), rows)
+
     def test_identical_views_and_view_order(self):
         x = np.eye(10)
         heads = fit([(x, np.arange(10), np.arange(10))] * 2)

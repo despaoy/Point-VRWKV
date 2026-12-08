@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from transformers import AutoModel
 
-from baseline import DOMAINS
+from baseline import DOMAINS, v1_rows
 
 
 def load_object(row, base):
@@ -35,6 +35,7 @@ def extract(args):
                 rows = sorted(csv.DictReader(f), key=lambda row: int(row["point_row"]))
             if not rows or len({int(r["point_row"]) for r in rows}) != len(rows):
                 raise ValueError(f"Empty or duplicated manifest for {tag}")
+            rows = v1_rows(d, split, rows)
             for start in range(0, len(rows), 240):
                 batch = rows[start:start + 240]
                 features, areas = [], []
