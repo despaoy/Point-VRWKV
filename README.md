@@ -13,6 +13,8 @@ Vision-RWKV adapted to point-cloud classification on **PointDA-10** and
 
 两个视觉实验均报告三个目标域 OA 的等权平均。RGB12 v1 是冻结的早期视觉基线。融合实验中的强化纯视觉对照为 88.59%，完整融合相对该对照提升 0.75 个百分点。各目录的 README 列出了各自需要的输入和复现命令。
 
+89.34% 对应有配对渲染的 5,099 件物体。要评估全部 5,117 件，可在融合预测与校验命令中加入 `--point-fallback`。ShapeNet 有 18 件缺少配对特征，程序使用同一轮 Bi-WKV 预测并逐件标记。该设置的三域平均 OA 为 89.25%，采用相同回退的视觉对照为 88.50%。
+
 ## Overview
 
 Both point-cloud baselines share FPS/KNN patch encoding, geometric positional

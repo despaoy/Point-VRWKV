@@ -44,17 +44,21 @@ def rank_views(sources, target, point_probs):
         return np.einsum("bij,bj->bi", views, norm(prior @ bank))
 
     visual = np.minimum(*[similarity(probability(initial), c) for c in centers])
-    alignment = (visual + similarity(point_probs, sum(centers))) / .06
+    alignment = visual / .015 if point_probs is None else (visual + similarity(point_probs, sum(centers))) / .06
     weights = np.exp(alignment - alignment.max(1, keepdims=True))
     return initial.argsort(1)[:, -2:], weights, classify
 
 
-def supported_choice(sources, target, logits):
+def supported_choice(sources, target, logits, geometry=True):
+    keys = ("cls", "fg", "contrast", "geo") if geometry else ("cls", "fg", "contrast")
     fields = {k: np.stack([support(s[k], s["y"], target[k]) for s in sources])
-              for k in ("cls", "fg", "contrast", "geo")}
+              for k in keys}
     appearance = sum(fields[k][:, 0] for k in ("cls", "fg", "contrast")) / 3
-    supported = ((appearance.max(0) >= .015) | (fields["geo"][:, 0].max(0) >= .03)
-                 | (fields["cls"][:, 1].min(0) >= .05))
+    if geometry:
+        supported = ((appearance.max(0) >= .015) | (fields["geo"][:, 0].max(0) >= .03)
+                     | (fields["cls"][:, 1].min(0) >= .05))
+    else:
+        supported = (appearance.max(0) >= .02) | (fields["cls"][:, 1].min(0) >= .02)
     distinct = fields["contrast"][:, 1].min(0) >= .25
     order = logits.argsort(1)[:, ::-1]
     rows = np.arange(len(order))
@@ -89,36 +93,72 @@ def refine_pairs(sources, target, top_two, prediction):
     return result
 
 
-def predict(data, point_root, domain):
-    sources = [read(data, k, True) for k in DOMAINS if k != domain]
-    target = read(data, domain, False)
-    with np.load(point_root / domain / "target/e26.npz") as point:
+def point_probabilities(point_root, domain, target, epoch=26):
+    with np.load(point_root / domain / "target" / f"e{epoch:02d}.npz") as point:
         ids = point["indices"].ravel()
         order = ids.argsort()
         rank = np.searchsorted(ids[order], target["ids"])
         if (np.unique(ids).size != len(ids) or np.any(rank >= len(ids))
                 or not np.array_equal(ids[order[rank]], target["ids"])):
             raise ValueError(f"Point predictions do not cover unique target IDs for {domain}")
-        prior = probability(point["logits"][order[rank]].astype(float))
+        return probability(point["logits"][order[rank]].astype(float))
+
+
+def predict(data, point_root, domain, method="fusion", *, anchor_seed=829, fold_seed=900, epoch=26):
+    geometry = method == "fusion"
+    sources = [read(data, k, True, geometry) for k in DOMAINS if k != domain]
+    target = read(data, domain, False, geometry)
+    prior = point_probabilities(point_root, domain, target, epoch) if geometry else None
     top_two, weights, classify = rank_views(sources, target, prior)
-    (visual, query_v, geo, query_g), error, _, _ = residual_inputs(sources, target, 829)
-    strength, _ = select_strength(sources)
-    delta = evaluate_margin(visual * geo, query_v * query_g, error) * strength["paired"]
-    choice = supported_choice(sources, target, classify(weights, delta))
+    features, error, _, _ = residual_inputs(sources, target, anchor_seed, geometry=geometry)
+    visual, query_v = features[:2]
+    other, query_other = features[2:] if geometry else (visual, query_v)
+    kernel = "paired" if geometry else "visual"
+    strength, _ = select_strength(sources, seed=fold_seed, geometry=geometry)
+    delta = evaluate_margin(visual * other, query_v * query_other, error) * strength[kernel]
+    choice = supported_choice(sources, target, classify(weights, delta), geometry)
     local = refine_pairs(sources, target, top_two, choice)
-    retrieval = proposals(sources, target)["paired"]
+    retrieval = proposals(sources, target, geometry)[kernel]
     return target["ids"], np.where(retrieval >= 0, retrieval, local)
+
+
+def complete_native_split(point_root, domain, epoch, rgb_ids, rgb_predictions):
+    """Fill the native benchmark roster from point logits wherever RGB is unavailable."""
+    n = {"modelnet": 856, "scannet": 1769, "shapenet": 2492}[domain]
+    ids = np.arange(n)
+    with np.load(point_root / domain / "target" / f"e{epoch:02d}.npz") as point:
+        point_ids = point["indices"].ravel()
+        logits = point["logits"]
+        if (point_ids.dtype.kind not in "iu" or not np.array_equal(np.sort(point_ids), ids)
+                or logits.shape != (n, 10) or not np.isfinite(logits).all()):
+            raise ValueError(f"Expected the complete native {domain} split with finite ten-class logits")
+        predictions = np.empty(n, dtype=np.int64)
+        predictions[point_ids] = logits.argmax(1)
+    if (rgb_ids.ndim != 1 or rgb_ids.dtype.kind not in "iu" or rgb_predictions.shape != rgb_ids.shape
+            or (rgb_ids < 0).any() or (rgb_ids >= n).any() or np.unique(rgb_ids).size != rgb_ids.size):
+        raise ValueError(f"Invalid RGB object IDs for native {domain}")
+    predictions[rgb_ids] = rgb_predictions
+    fallback = np.ones(n, dtype=bool)
+    fallback[rgb_ids] = False
+    return dict(ids=ids, prediction=predictions, used_point_fallback=fallback)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--point-root", type=Path, required=True)
+    parser.add_argument("--point-root", type=Path)
+    parser.add_argument("--method", choices=("fusion", "visual"), default="fusion")
+    parser.add_argument("--point-epoch", type=int, default=26, help="Archived Bi-WKV epoch (default: 26)")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--point-fallback", action="store_true", help="Cover the native test split using point predictions for missing RGB objects")
     parser.add_argument("--target", choices=(*DOMAINS, "all"), default="all")
     args = parser.parse_args()
+    if (args.method == "fusion" or args.point_fallback) and args.point_root is None:
+        parser.error("Fusion and point fallback require --point-root")
     args.output.mkdir(parents=True, exist_ok=True)
     for domain in DOMAINS if args.target == "all" else [args.target]:
-        ids, predictions = predict(args.data, args.point_root, domain)
-        np.savez_compressed(args.output / f"{domain}.npz", ids=ids, prediction=predictions)
-        print(f"{domain}: wrote {len(ids)} predictions", flush=True)
+        ids, predictions = predict(args.data, args.point_root, domain, args.method, epoch=args.point_epoch)
+        result = (complete_native_split(args.point_root, domain, args.point_epoch, ids, predictions)
+                  if args.point_fallback else dict(ids=ids, prediction=predictions))
+        np.savez_compressed(args.output / f"{domain}.npz", **result)
+        print(f"{domain}: wrote {len(result['ids'])} predictions", flush=True)

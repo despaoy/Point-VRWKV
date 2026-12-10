@@ -1,0 +1,17 @@
+{
+  "modelnet": {
+    "used_point_fallback": "aa4e1196fa65c795f49df9fbb5994c1e98b3fa688147cf1d2e9d9887e1951e90",
+    "visual": "4f2d59e077b9c47fa34bc1a1a47805f9e4091c19c62b8232a3991247e4271796",
+    "fusion": "4f2d59e077b9c47fa34bc1a1a47805f9e4091c19c62b8232a3991247e4271796"
+  },
+  "scannet": {
+    "used_point_fallback": "6fcc85e3023f3ee5e399b4dd825aca6416f74f32de8a9b45433cd31558d7176e",
+    "visual": "e2be91273ccbbdccfb13c9c43664506fc5d0805fb8c65faebd5d166ea10271c4",
+    "fusion": "18bd6ca8ee9ad614f2a1e48668862b8b506579938d716fc010dcfd7b7c348876"
+  },
+  "shapenet": {
+    "used_point_fallback": "a2d46914993b28b4b9319a16c3d7f20be465fba06a3219aed6b5280f95f55cdd",
+    "visual": "66886e706edc5bb355a431f662bff3291e083490a17f0e69a4bdab62de977fe7",
+    "fusion": "471bb6d69aa4d55bc60ba88e1eab9d7cd6a5eff81f9258e4ccba946e196c777f"
+  }
+}

@@ -6,7 +6,7 @@ def affinities(a, t, k):
     mu = a[k].mean(0)
     return norm(t[k].astype('f') - mu) @ norm(a[k].astype('f') - mu).T
 
-def residual_inputs(src, t, seed, size=24):
+def residual_inputs(src, t, seed, size=24, geometry=True):
     Y = np.concatenate([a['y'] for a in src])
     D = np.repeat([0, 1], [len(a['y']) for a in src])
     X = np.vstack([np.hstack([a['cls'], a['fg']]) for a in src])
@@ -20,7 +20,7 @@ def residual_inputs(src, t, seed, size=24):
     features = []
     rng = np.random.default_rng(seed)
     L = np.concatenate([rng.choice(np.flatnonzero((Y == c) & (D == j)), min(size, np.sum((Y == c) & (D == j))), replace=False) for j in (0, 1) for c in range(10)])
-    for k in ('cls', 'geo'):
+    for k in (('cls', 'geo') if geometry else ('cls',)):
         A = np.vstack([a[k] for a in src]).astype('f')
         mu = A.mean(0)
         A = norm(A - mu)
@@ -36,12 +36,15 @@ def evaluate_margin(A, B, err):
     W = np.linalg.solve(K, X.T @ (err - err.mean(0)))
     return (B - mu) @ W + err.mean(0)
 
-def proposals(src, t):
+def proposals(src, t, geometry=True):
     bank = {}
     for a in src:
         v = standard(affinities(a, t, 'cls'))
-        g = standard(affinities(a, t, 'geo'))
-        for k, h in [('visual', v), ('paired', (v + g) / 2)]:
+        metrics = [('visual', v)]
+        if geometry:
+            g = standard(affinities(a, t, 'geo'))
+            metrics.append(('paired', (v + g) / 2))
+        for k, h in metrics:
             z = standard(np.stack([h[:, a['y'] == i].max(1) for i in range(10)], axis=1))
             order = np.sort(z, axis=1)
             bank.setdefault(k, []).append((z.argmax(1), order[:, -1] - order[:, -2]))
@@ -50,7 +53,7 @@ def proposals(src, t):
         out[k] = np.where((q == q2) & (np.minimum(m, m2) > 1.0), q, -1)
     return out
 
-def select_strength(src, seed=900):
+def select_strength(src, seed=900, geometry=True):
     rng = np.random.default_rng(seed)
     folds = []
     for a in src:
@@ -60,7 +63,7 @@ def select_strength(src, seed=900):
             ix = rng.permutation(np.flatnonzero(l == k))
             f[ix] = np.arange(len(ix)) % 2
         folds.append(f)
-    records = {k: [] for k in ('paired', 'visual')}
+    records = {k: [] for k in (('paired', 'visual') if geometry else ('visual',))}
     for h in (0, 1):
         tr = [f != h for f in folds]
         T = [np.hstack([a['cls'], a['fg']]) for a in src]
@@ -70,7 +73,7 @@ def select_strength(src, seed=900):
         rng_anchor = np.random.default_rng(829)
         L = np.concatenate([rng_anchor.choice(np.flatnonzero((train_y == c) & (D == d)), min(24, sum((train_y == c) & (D == d))), replace=False) for d in (0, 1) for c in range(10)])
         Z = {}
-        for k in ('cls', 'geo'):
+        for k in (('cls', 'geo') if geometry else ('cls',)):
             train = np.vstack([a[k][m] for a, m in zip(src, tr)])
             mu = train.mean(0)
             bank = norm(train - mu)[L]

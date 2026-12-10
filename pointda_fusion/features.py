@@ -24,14 +24,19 @@ def ridge(X, y, groups, penalty):
     W = np.linalg.solve(K, Z.T @ ((Y - prior) * w[:, None]))
     return (W, prior - mu @ W)
 
-def read(data_root, domain, train):
+def read(data_root, domain, train, geometry=True):
     split = 'train' if train else 'test'
     stem = domain + '_' + split + '.npz'
-    g = np.load(data_root / 'xyz' / stem)
     h = np.load(data_root / 'parts' / stem)
     x = np.load(data_root / ('seed42' if train else 'scale') / (domain + '.npz'))
-    assert np.array_equal(x['ids'], h['ids']) and np.array_equal(g['ids'], x['ids'])
-    a = dict(ids=x['ids'], fg=h['fg'].astype('f'), contrast=h['bg'].astype('f'), geo=g['x'])
+    if not np.array_equal(x['ids'], h['ids']):
+        raise ValueError(f"Appearance cache IDs differ for {stem}")
+    a = dict(ids=x['ids'], fg=h['fg'].astype('f'), contrast=h['bg'].astype('f'))
+    if geometry:
+        with np.load(data_root / 'xyz' / stem) as g:
+            if not np.array_equal(g['ids'], x['ids']):
+                raise ValueError(f"Geometry cache IDs differ for {stem}")
+            a['geo'] = g['x']
     if train:
         a.update(cls=x['v'], y=x['y'].astype(int))
     else:
