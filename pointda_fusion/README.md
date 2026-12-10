@@ -38,6 +38,38 @@ Replace DOMAIN with modelnet, scannet or shapenet. The source and target roles r
 
 The point archive is `--point-root/DOMAIN/target/e26.npz` with `indices` and ten-class `logits`. Both modalities must use the same class order. Rendering, encoder training and feature extraction precede this entry point. Feature archives, render assets and encoder weights are supplied separately by the experiment owner.
 
+For the seed-42 fusion recipe run the following from the repository root.
+Supply the original unnormalized FPS evaluation inputs in native object order
+and set FPS_ROOT to the directory containing the three DOMAIN.npy files.
+The ordinary standalone presets use different random seeds. The fusion option
+seeds initialization, source sampling and both augmentation streams with 42.
+It preserves the 100-epoch learning-rate schedule. Use the same option to resume.
+
+```bash
+for domain in modelnet scannet shapenet; do
+  bash scripts/train_pointda.sh "$domain" data/PointDA_data "outputs/$domain" --fusion-seed 42 --eval-points "$FPS_ROOT/$domain.npy"
+  python pointda_fusion/export_epoch.py --run "outputs/$domain" --point-root outputs/retrained_points
+done
+python pointda_fusion/predict.py --data /path/to/da_study --point-root outputs/retrained_points --output outputs/retrained_fusion
+python pointda_fusion/score.py outputs/retrained_fusion --data-root data/PointDA_data
+```
+
+The exporter reads the epoch and step from each training log and preserves the
+native object order. Use a fresh destination for a different run. The frozen
+reference hashes apply only to the original predictions. New runs require
+evaluation against the labels for their corresponding object IDs. The score
+command checks the evaluated roster, prints correct/total for each target and
+reports the equal-domain mean OA. For complete native outputs, also pass
+`--point-fallback` to the score command.
+
+For fusion training the Bi-WKV model copies same-name, same-shape entries
+from a freshly initialized WKV6 model using the same seed. Training and
+inference use Bi-WKV. On all three seed-42 folds this reconstruction matched
+every one of the 242 archived initial state entries. The release source
+sampler also reproduced the first pre-augmentation coordinates and labels.
+The original worker deferred target evaluation. Full GPU training equivalence
+through epoch 26 remains unverified.
+
 ## Code
 
 - **features.py** loads and aligns cached inputs, fits weighted ridge heads and computes source-domain support statistics.

@@ -31,6 +31,7 @@ def main():
     parser.add_argument('--eval-points', help='Explicit same-order, unnormalized NPY1024 input')
     parser.add_argument('--resume', help='Checkpoint produced by this release')
     parser.add_argument('--initial-weights', help='Trusted, strict model state_dict for a fresh run')
+    parser.add_argument('--fusion-seed', type=int, help='PointDA Bi-WKV fusion run: share this seed across initialization, sampling and augmentation')
     args, opts = parser.parse_known_args()
     if args.resume and args.initial_weights:
         raise ValueError('Use resume or initial weights, not both')
@@ -38,6 +39,11 @@ def main():
     cfg.load(args.cfg, recursive=True)
     cfg.update(opts)
     config = cfg.dict()
+    if args.fusion_seed is not None:
+        if config['benchmark'] != 'pointda' or config['model']['operator'] != 'bi_wkv':
+            raise ValueError('--fusion-seed requires the PointDA Bi-WKV recipe')
+        config.update(seed=args.fusion_seed, sampling_seed=args.fusion_seed,
+                      translation_seed=args.fusion_seed)
     config['data_root'] = str(Path(args.data_root).resolve())
     config['eval_points'] = str(Path(args.eval_points).resolve()) if args.eval_points else None
     expected_domains = {'modelnet', 'shapenet', 'scannet'} if config['benchmark']=='pointda' else set('ABCD')
@@ -58,13 +64,19 @@ def main():
         raise RuntimeError('A CUDA GPU and toolkit are required')
     torch.set_num_threads(4)
     random.seed(config['seed'])
+    if args.fusion_seed is not None:
+        np.random.seed(args.fusion_seed)
+        torch.cuda.manual_seed_all(args.fusion_seed)
     torch.manual_seed(config['seed'])
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.use_deterministic_algorithms(True)
-    model = build_model_from_cfg(config['model']).cuda()
+    model = build_model_from_cfg(config['model'])
+    if args.fusion_seed is not None and not args.initial_weights and not args.resume:
+        initialize_fusion(model, config['model'], args.fusion_seed)
+    model = model.cuda()
     if args.initial_weights:
         model.load_state_dict(torch.load(args.initial_weights, map_location='cpu', weights_only=True), strict=True)
     optimizer = build_optimizer_from_cfg(model, lr=config['lr'], **config['optimizer'])
@@ -76,7 +88,7 @@ def main():
             raise ValueError('Warmup must be shorter than training')
         config['epoch_steps'] = stream.epoch_steps
     aug_rng = torch.Generator().manual_seed(config['seed'])
-    trans_rng = torch.Generator().manual_seed(config['seed']+101)
+    trans_rng = torch.Generator().manual_seed(config.get('translation_seed', config['seed']+101))
     # This is evaluation-only data; it never enters the optimization loop.
     points, target_labels = target_inputs(args.data_root, config, config['eval_points'])
     np.savez_compressed(output/'evaluation_inputs.npz', points=points.numpy(), labels=target_labels)
@@ -158,6 +170,18 @@ def main():
     (output/'COMPLETE.json').write_text(json.dumps(dict(
         step=step, epoch=step/stream.epoch_steps, stop_reason=stop_reason,
         elapsed_seconds=time.monotonic()-started, best=best, latest=history[-1] if history else None), indent=2))
+
+
+def initialize_fusion(model, model_config, seed):
+    """Reconstruct the historical Bi-WKV start from identically seeded CPU models."""
+    with torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(seed)
+        donor = build_model_from_cfg(dict(model_config, operator='wkv6')).state_dict()
+    state = model.state_dict()
+    for key, value in state.items():
+        if key in donor and donor[key].shape == value.shape:
+            state[key] = donor[key]
+    model.load_state_dict(state, strict=True)
 
 
 def early_stop_reason(history, policy):
