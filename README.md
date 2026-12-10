@@ -3,6 +3,16 @@
 Vision-RWKV adapted to point-cloud classification on **PointDA-10** and
 **PointDG-3to1**, organized with a compact OpenPoints framework and YAML configs.
 
+## PointDA-10 · 实验代码入口
+
+| 方法 | 代码与复现说明 | 输入 | 三域平均 OA |
+| --- | --- | --- | ---: |
+| 纯点云 Point-VRWKV（Bi-WKV） | [训练配置](cfgs/pointda/) · 训练步骤见下文 | XYZ | 随 checkpoint 而定 |
+| 纯视觉 DINOv3 RGB12 v1 | [基线目录](baselines/pointda_dinov3_v1/) · [分类入口](baselines/pointda_dinov3_v1/baseline.py) | 12 个 RGB 视角与深度前景掩码 | 85.65% |
+| DINOv3 + Bi-WKV 三阶段融合 | [融合目录](pointda_fusion/) · [分类入口](pointda_fusion/predict.py) | 缓存的视觉与几何特征、点云分数 | 89.34% |
+
+两个视觉实验均报告三个目标域 OA 的等权平均。RGB12 v1 是冻结的早期视觉基线。融合实验中的强化纯视觉对照为 88.59%，完整融合相对该对照提升 0.75 个百分点。各目录的 README 列出了各自需要的输入和复现命令。
+
 ## Overview
 
 Both point-cloud baselines share FPS/KNN patch encoding, geometric positional
