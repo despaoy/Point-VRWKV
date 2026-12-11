@@ -1,0 +1,32 @@
+{
+  "modelnet_test": {
+    "n": 856,
+    "ids": "921d5aadcf1a6ee778cf9bce555a6fa835a17119fe7d2bbc1532f73efbed2e30",
+    "x": "dc08b9586dcf1c47b48a33a317a8ef2501fdf56ff508dfcf21c382a131abe59f"
+  },
+  "modelnet_train": {
+    "n": 4183,
+    "ids": "82b699559229ae59b3e42ad986437bbeefeb37dfba433cfa0cee03acd67dafeb",
+    "x": "f1b2671e158dfc4c5086ae9d9cff19cb39b9e25af0dde219d0af1b15a26e61e3"
+  },
+  "scannet_test": {
+    "n": 1769,
+    "ids": "7c207f83a566568a2a1a5d7b0caf087a942c198553b34ac365e4578bcfabd6de",
+    "x": "fdddb143818c62b62b4494eb6c685d47934f823828d730ccd5021564f80b45f2"
+  },
+  "scannet_train": {
+    "n": 6110,
+    "ids": "931d17cb1ca3252aecb8cee643a77561d4068a34f3bf0e232509baa5dc1439d3",
+    "x": "6d9c5753a4486f9d59885550051dfe20c39ad49e5bd34264eebbd206a7e39d47"
+  },
+  "shapenet_test": {
+    "n": 2474,
+    "ids": "821b34a08cebe1bf1de987fb1166d050250ad8637dbfff7f8adef6ecdd1e01f4",
+    "x": "2207309543dfe5b08d57d7d9870feaddda82b16855804dace3a9023fd20be1f7"
+  },
+  "shapenet_train": {
+    "n": 17278,
+    "ids": "a8ef73968d65b31bfc822d73d6e7b544506887f5acca4d2daf214cf89ad7fb98",
+    "x": "79b41e5a2613a489898d74b764c846d6e53e0f90cdcb679edc442801c64b3f19"
+  }
+}
