@@ -19,6 +19,9 @@ The visual control uses the same source objects and only the image-derived cache
 
 ## Inputs
 
+To generate and check the 18 paired cache files from RGB/depth HDF5 and native point arrays, follow the [preprocessing guide](preprocess/README.md). Bi-WKV scores are produced separately. The paired roster and reference hashes are included.
+
+
 For complete native-test coverage, add `--point-fallback` to both the prediction
 and verification commands. Supply `--point-root` for either method in this mode.
 The archive includes a boolean `used_point_fallback` per native object. At e26
